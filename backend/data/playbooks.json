@@ -1,0 +1,793 @@
+[
+  {
+    "id": "PB-01",
+    "name": "Endpoint Security Incident Investigation",
+    "category": "Endpoint Security",
+    "description": "A simulated enterprise endpoint-security incident involving suspicious process activity, unexpected system behavior, and security-monitoring alerts across a corporate Windows workstation.",
+    "difficulty": "High",
+    "objectives": [
+      "Correlate Windows Event Log and Sysmon telemetry across an endpoint intrusion timeline",
+      "Identify sequential MITRE ATT&CK techniques from Initial Access through Command and Control",
+      "Recognize high-fidelity process, registry, and network detection indicators",
+      "Select appropriate containment and investigation defensive responses"
+    ],
+    "estimated_duration": "25 min",
+    "total_steps": 5,
+    "version": "1.0.0",
+    "techniques": [
+      {
+        "step_number": 1,
+        "technique_id": "T1566.001",
+        "technique_name": "Phishing: Spearphishing Attachment",
+        "tactic": "Initial Access",
+        "scenario_description": "SOC triage received a low-severity alert on workstation WKSTN-FIN-042. Shortly after an external email arrived with a quarterly invoice document, the mail client spawned a document viewer followed by an unexpected child process.",
+        "event_source": "Sysmon & Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Unexpected parent-child process relationship from email/office application",
+        "indicator_options": [
+          "Unexpected parent-child process relationship from email/office application",
+          "Routine scheduled backup service execution",
+          "Normal Windows Update telemetry heartbeat",
+          "Authorized printer spooler queue refresh"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-EP-001",
+        "expected_response": "Preserve evidence and isolate the affected endpoint",
+        "response_options": [
+          "Preserve evidence and isolate the affected endpoint",
+          "Close the alert as a known false positive",
+          "Restart the mail server immediately without triage",
+          "Ignore the alert until a second workstation triggers"
+        ],
+        "explanation": "When an office document opened from an email client triggers an unexpected child process (such as a scripting interpreter), it is a classic spearphishing attachment execution chain. Analysts should correlate Sysmon Event ID 1 (ParentImage/Image) with the file creation event (Event ID 11).",
+        "control_gap_category": "Endpoint monitoring recognition gap",
+        "recommendation": "Tune email gateway attachment sandboxing and enforce Sysmon Event ID 1 parent-child correlation rules.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 11,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "Medium",
+            "timestamp": "2026-12-20T09:14:22Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "File created in user Downloads directory from mail client",
+            "fields": {
+              "UtcTime": "2026-12-20 09:14:22.104",
+              "ProcessGuid": "{A1B2C3D4-1101-6765-0000-0010A4F89000}",
+              "ProcessId": 4120,
+              "Image": "C:\\Program Files\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE",
+              "TargetFilename": "C:\\Users\\m.sharma\\Downloads\\Q4_Invoice_Review_SYNTHETIC.docm",
+              "User": "CORP\\m.sharma"
+            }
+          },
+          {
+            "event_id": 1,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "High",
+            "timestamp": "2026-12-20T09:15:08Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "Suspicious child process spawned by WINWORD.EXE",
+            "fields": {
+              "UtcTime": "2026-12-20 09:15:08.552",
+              "ProcessGuid": "{A1B2C3D4-1102-6765-0000-0010B7E12000}",
+              "ProcessId": 7844,
+              "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "CommandLine": "powershell.exe [SYNTHETIC_INERT_TRAINING_PLACEHOLDER]",
+              "ParentImage": "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE",
+              "ParentProcessId": 5612,
+              "User": "CORP\\m.sharma"
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 2,
+        "technique_id": "T1059.001",
+        "technique_name": "Command and Scripting Interpreter: PowerShell",
+        "tactic": "Execution",
+        "scenario_description": "Three minutes later, WKSTN-FIN-042 recorded a Windows Security Process Creation event showing a PowerShell host launched with non-standard invocation flags and elevated script-block logging volume.",
+        "event_source": "Windows Security Event Log & Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Suspicious scripting interpreter execution with non-interactive flags",
+        "indicator_options": [
+          "Suspicious scripting interpreter execution with non-interactive flags",
+          "Standard user sign-in via corporate SSO portal",
+          "Approved software patch deployment via SCCM",
+          "Routine DNS cache expiration notice"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-EP-002",
+        "expected_response": "Escalate to the security operations team and review script logs",
+        "response_options": [
+          "Escalate to the security operations team and review script logs",
+          "Grant the user temporary local administrator rights",
+          "Disable PowerShell Script Block Logging to reduce noise",
+          "Delete the Windows Security Event Log to free disk space"
+        ],
+        "explanation": "Anomalous PowerShell execution from a non-administrative workstation profile—especially immediately following document execution—indicates script-based execution (T1059.001). Correlate Event ID 4688 with Sysmon Event ID 1 and PowerShell operational logs.",
+        "control_gap_category": "Endpoint monitoring recognition gap",
+        "recommendation": "Enable PowerShell Script Block Logging (4104) and Constrained Language Mode where operationally feasible.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 4688,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "High",
+            "timestamp": "2026-12-20T09:18:11Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "A new process has been created using PowerShell interpreter",
+            "fields": {
+              "SubjectUserName": "m.sharma",
+              "NewProcessName": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "ParentProcessName": "C:\\Windows\\System32\\cmd.exe",
+              "ProcessId": "0x1E94",
+              "CommandLine": "powershell.exe -NoProfile -NonInteractive [SYNTHETIC_TRAINING_FLAG]",
+              "TokenElevationType": "%%1938"
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 3,
+        "technique_id": "T1547.001",
+        "technique_name": "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder",
+        "tactic": "Persistence",
+        "scenario_description": "Telemetry from WKSTN-FIN-042 shows a modification to the current user's Run registry path referencing a newly dropped binary inside a user-writable AppData directory.",
+        "event_source": "Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Unexpected system configuration change in autostart registry path",
+        "indicator_options": [
+          "Unexpected system configuration change in autostart registry path",
+          "Normal browser bookmark synchronization event",
+          "Expected Active Directory password policy refresh",
+          "Authorized VPN gateway certificate renewal"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-EP-003",
+        "expected_response": "Preserve evidence and remove unauthorized persistence entry after triage",
+        "response_options": [
+          "Preserve evidence and remove unauthorized persistence entry after triage",
+          "Reboot the workstation immediately before collecting artifacts",
+          "Whitelist the AppData binary in EDR policies",
+          "Notify the user to continue working normally"
+        ],
+        "explanation": "Creating a Run key under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run pointing to a user-writable path is a common persistence mechanism (T1547.001). Always capture volatile evidence before remediation.",
+        "control_gap_category": "Endpoint monitoring recognition gap",
+        "recommendation": "Monitor Sysmon Event ID 13 for modifications to Run/RunOnce keys and alert on targets inside user-writable folders.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 13,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "High",
+            "timestamp": "2026-12-20T09:21:44Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "Registry value set in HKCU Run key referencing user-writable folder",
+            "fields": {
+              "UtcTime": "2026-12-20 09:21:44.819",
+              "EventType": "SetValue",
+              "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "TargetObject": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\UpdaterHelper",
+              "Details": "C:\\Users\\m.sharma\\AppData\\Local\\Temp\\sync_helper_synthetic.exe",
+              "ProcessId": 7844
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 4,
+        "technique_id": "T1070.001",
+        "technique_name": "Indicator Removal: Clear Windows Event Logs",
+        "tactic": "Defense Evasion",
+        "scenario_description": "A critical Windows Security event (Event ID 1102) indicates the Security audit log was cleared on WKSTN-FIN-042 shortly after the registry modification.",
+        "event_source": "Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Audit log cleared event indicating potential defense evasion",
+        "indicator_options": [
+          "Audit log cleared event indicating potential defense evasion",
+          "Scheduled SIEM log rotation completed on archive server",
+          "Successful Kerberos ticket renewal by domain controller",
+          "Normal endpoint antivirus signature update"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-EP-004",
+        "expected_response": "Escalate immediately and preserve centralized SIEM copies",
+        "response_options": [
+          "Escalate immediately and preserve centralized SIEM copies",
+          "Wait 24 hours to see if the log populates again",
+          "Disable Windows Event Forwarding on the host",
+          "Assign a low informational priority and archive"
+        ],
+        "explanation": "Event ID 1102 is a high-severity indicator that the Security audit log was manually cleared, often to conceal unauthorized activity (T1070.001). Centralized SIEM forwarding protects forensic integrity when local logs are wiped.",
+        "control_gap_category": "Incident-response decision gap",
+        "recommendation": "Configure tamper protection and immediate real-time SIEM alerting on Windows Event ID 1102 and 104.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 1102,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "Critical",
+            "timestamp": "2026-12-20T09:24:05Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "The audit log was cleared",
+            "fields": {
+              "SubjectUserName": "m.sharma",
+              "SubjectDomainName": "CORP",
+              "SubjectLogonId": "0x3F21A",
+              "Channel": "Security",
+              "Note": "SYNTHETIC_TRAINING_EVENT_LOG_CLEAR"
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 5,
+        "technique_id": "T1071.001",
+        "technique_name": "Application Layer Protocol: Web Protocols",
+        "tactic": "Command and Control",
+        "scenario_description": "Sysmon DNS and network connection telemetry reveal repeated outbound HTTPS requests from WKSTN-FIN-042 to a previously unseen external domain using a fixed interval.",
+        "event_source": "Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Abnormal outbound network destination with periodic beaconing pattern",
+        "indicator_options": [
+          "Abnormal outbound network destination with periodic beaconing pattern",
+          "Internal NTP time synchronization traffic to domain controller",
+          "Approved software update check to vendor CDN",
+          "Standard intranet web portal browsing during lunch hour"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-EP-005",
+        "expected_response": "Block the confirmed malicious indicator and investigate related hosts",
+        "response_options": [
+          "Block the confirmed malicious indicator and investigate related hosts",
+          "Allow the outbound traffic to observe indefinitely without isolation",
+          "Reset the user's desk phone PIN",
+          "Remove firewall logging on TCP port 443"
+        ],
+        "explanation": "Repeated outbound HTTPS (443) connections to an unknown external IP/domain originating from a suspicious user-space binary is consistent with web-protocol command and control (T1071.001). Correlate Sysmon Event ID 3 and Event ID 22.",
+        "control_gap_category": "Network telemetry interpretation gap",
+        "recommendation": "Deploy DNS/proxy anomaly detection for newly registered domains and periodic beaconing intervals.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 22,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "High",
+            "timestamp": "2026-12-20T09:26:12Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "DNS query to suspicious newly observed synthetic domain",
+            "fields": {
+              "UtcTime": "2026-12-20 09:26:12.011",
+              "ProcessId": 6210,
+              "Image": "C:\\Users\\m.sharma\\AppData\\Local\\Temp\\sync_helper_synthetic.exe",
+              "QueryName": "telemetry-sync.example-invalid.test",
+              "QueryStatus": "0"
+            }
+          },
+          {
+            "event_id": 3,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "Critical",
+            "timestamp": "2026-12-20T09:26:13Z",
+            "hostname": "WKSTN-FIN-042.corp.pwndora.local",
+            "username": "CORP\\m.sharma",
+            "summary": "Outbound HTTPS network connection to uncategorized external IP",
+            "fields": {
+              "UtcTime": "2026-12-20 09:26:13.340",
+              "ProcessId": 6210,
+              "Image": "C:\\Users\\m.sharma\\AppData\\Local\\Temp\\sync_helper_synthetic.exe",
+              "Protocol": "tcp",
+              "DestinationIp": "198.51.100.42",
+              "DestinationPort": 443,
+              "Initiated": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PB-02",
+    "name": "Enterprise Identity Security Investigation",
+    "category": "Identity and Access Security",
+    "description": "A simulated identity-security incident involving unusual authentication behavior, suspicious account activity, privilege changes, and abnormal remote logon patterns.",
+    "difficulty": "High",
+    "objectives": [
+      "Analyze Windows Security authentication logs (Event IDs 4624, 4625, 4672, 4720)",
+      "Distinguish routine corporate authentication from identity-attack patterns",
+      "Recognize credential-access, discovery, and lateral-movement indicators",
+      "Select appropriate identity-protection and account-containment responses"
+    ],
+    "estimated_duration": "25 min",
+    "total_steps": 5,
+    "version": "1.0.0",
+    "techniques": [
+      {
+        "step_number": 1,
+        "technique_id": "T1078",
+        "technique_name": "Valid Accounts",
+        "tactic": "Initial Access",
+        "scenario_description": "An identity monitoring rule flagged a successful VPN-backed interactive logon (Logon Type 10) for user account CORP\\r.patel from an unusual external IP address outside normal business hours.",
+        "event_source": "Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Unusual authentication pattern from unexpected source IP and time window",
+        "indicator_options": [
+          "Unusual authentication pattern from unexpected source IP and time window",
+          "Expected MFA prompt completion from corporate office subnet",
+          "Scheduled domain controller replication check",
+          "Normal kiosk badge swipe during shift change"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-ID-001",
+        "expected_response": "Review authentication activity and verify with the affected user",
+        "response_options": [
+          "Review authentication activity and verify with the affected user",
+          "Disable MFA for the user account to simplify access",
+          "Delete the authentication event from the SIEM",
+          "Grant domain admin access temporarily"
+        ],
+        "explanation": "Successful authentication using valid credentials from an anomalous source IP or impossible-travel location indicates potential account compromise (T1078). Analysts must review logon type, source IP, and correlated MFA logs.",
+        "control_gap_category": "Identity monitoring recognition gap",
+        "recommendation": "Enforce risk-based conditional access policies and geo-velocity alerting for privileged and remote logins.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 4624,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "High",
+            "timestamp": "2026-12-21T02:41:10Z",
+            "hostname": "APP-PORTAL-01.corp.pwndora.local",
+            "username": "CORP\\r.patel",
+            "summary": "Successful remote interactive logon from unusual external address",
+            "fields": {
+              "TargetUserName": "r.patel",
+              "TargetDomainName": "CORP",
+              "LogonType": 10,
+              "IpAddress": "203.0.113.88",
+              "WorkstationName": "UNKNOWN-EXT-HOST",
+              "AuthenticationPackageName": "Negotiate",
+              "Status": "Success"
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 2,
+        "technique_id": "T1110.003",
+        "technique_name": "Brute Force: Password Spraying",
+        "tactic": "Credential Access",
+        "scenario_description": "Multiple failed authentication events (Event ID 4625) occurred within 90 seconds from the same internal jump host targeting 14 distinct user accounts with a single attempt per account.",
+        "event_source": "Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Suspicious account behavior across multiple usernames from one source",
+        "indicator_options": [
+          "Suspicious account behavior across multiple usernames from one source",
+          "Single user mistyping their password twice after a reboot",
+          "Routine service account token renewal",
+          "Approved security scanner health ping"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-ID-002",
+        "expected_response": "Investigate the affected source host and enforce credential hygiene",
+        "response_options": [
+          "Investigate the affected source host and enforce credential hygiene",
+          "Increase password expiration window to 3 years",
+          "Disable account lockout policies globally",
+          "Ignore failed logons that do not trigger lockouts"
+        ],
+        "explanation": "Password spraying targets many usernames with a single common password to evade account lockout thresholds. A burst of Event ID 4625 events with distinct TargetUserName values from a single IpAddress is the primary indicator.",
+        "control_gap_category": "Identity monitoring recognition gap",
+        "recommendation": "Deploy SIEM aggregation rules counting distinct failed usernames per source IP within short time windows.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 4625,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "High",
+            "timestamp": "2026-12-21T02:48:03Z",
+            "hostname": "DC-01.corp.pwndora.local",
+            "username": "CORP\\multiple_targets",
+            "summary": "Repeated failed logons across 14 distinct accounts (Event 4625 burst)",
+            "fields": {
+              "TargetUserName": "a.verma (1 of 14 distinct accounts)",
+              "LogonType": 3,
+              "FailureReason": "Unknown user name or bad password",
+              "SubStatus": "0xC000006A",
+              "IpAddress": "10.20.4.19",
+              "AttemptCountIn90s": 14
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 3,
+        "technique_id": "T1087.002",
+        "technique_name": "Account Discovery: Domain Account",
+        "tactic": "Discovery",
+        "scenario_description": "Following the authentication events, APP-PORTAL-01 logged process creation activity consistent with querying directory account and group membership information.",
+        "event_source": "Windows Security Event Log & Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Unexpected directory enumeration activity from non-admin account",
+        "indicator_options": [
+          "Unexpected directory enumeration activity from non-admin account",
+          "HR portal updating employee directory photos",
+          "Scheduled backup verifying disk free space",
+          "Normal Windows Defender quick scan"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-ID-003",
+        "expected_response": "Investigate the affected account and correlate subsequent host activity",
+        "response_options": [
+          "Investigate the affected account and correlate subsequent host activity",
+          "Publish the full AD group hierarchy on the intranet",
+          "Stop the Windows Event Log service on APP-PORTAL-01",
+          "Suppress all alerts from APP-PORTAL-01 for 7 days"
+        ],
+        "explanation": "Non-administrative users rarely enumerate domain accounts or privileged groups via CLI tools. Correlating Event ID 4688/Sysmon Event ID 1 with prior anomalous logons helps detect early reconnaissance (T1087.002).",
+        "control_gap_category": "Identity monitoring recognition gap",
+        "recommendation": "Monitor directory query tools executed by non-IT accounts and restrict unnecessary LDAP read permissions.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 1,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "Medium",
+            "timestamp": "2026-12-21T02:55:19Z",
+            "hostname": "APP-PORTAL-01.corp.pwndora.local",
+            "username": "CORP\\r.patel",
+            "summary": "Account discovery tool executed from standard user session",
+            "fields": {
+              "UtcTime": "2026-12-21 02:55:19.220",
+              "Image": "C:\\Windows\\System32\\net.exe",
+              "CommandLine": "net.exe [SYNTHETIC_DOMAIN_GROUP_ENUM_PLACEHOLDER]",
+              "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+              "ProcessId": 4912,
+              "User": "CORP\\r.patel"
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 4,
+        "technique_id": "T1098",
+        "technique_name": "Account Manipulation",
+        "tactic": "Privilege Escalation",
+        "scenario_description": "A domain controller logged Windows Security Event ID 4728 showing an unexpected user account being added to a security-enabled privileged group outside an approved change window.",
+        "event_source": "Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Unauthorized privileged group membership modification",
+        "indicator_options": [
+          "Unauthorized privileged group membership modification",
+          "Approved automated onboarding of a summer intern",
+          "Standard password complexity reminder email",
+          "Normal workstation screen-lock policy enforcement"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-ID-004",
+        "expected_response": "Review access permissions and escalate to security operations",
+        "response_options": [
+          "Review access permissions and escalate to security operations",
+          "Approve the membership change retroactively without a ticket",
+          "Disable audit logging on DC-01",
+          "Close the ticket because it occurred at night"
+        ],
+        "explanation": "Unexpected additions to privileged security groups (Event IDs 4728/4732/4756) can indicate privilege escalation or persistence (T1098). Every privileged group change should be reconciled against an approved ITSM change ticket.",
+        "control_gap_category": "Identity monitoring recognition gap",
+        "recommendation": "Implement Just-In-Time (JIT) privileged access management and real-time alerting for sensitive group changes.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 4728,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "Critical",
+            "timestamp": "2026-12-21T03:02:40Z",
+            "hostname": "DC-01.corp.pwndora.local",
+            "username": "CORP\\svc_backup_ops",
+            "summary": "A member was added to a security-enabled global group",
+            "fields": {
+              "TargetUserName": "Server-Operators-Synthetic",
+              "MemberName": "CN=r.patel,OU=Finance,DC=corp,DC=pwndora,DC=local",
+              "SubjectUserName": "svc_backup_ops",
+              "ChangeTicket": "NONE_FOUND"
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 5,
+        "technique_id": "T1021.001",
+        "technique_name": "Remote Services: Remote Desktop Protocol",
+        "tactic": "Lateral Movement",
+        "scenario_description": "Shortly after the group change, the finance database host DB-FIN-02 recorded an RDP logon (Logon Type 10) originating from APP-PORTAL-01 using the newly privileged account.",
+        "event_source": "Windows Security Event Log & Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Abnormal lateral RDP connection to sensitive server",
+        "indicator_options": [
+          "Abnormal lateral RDP connection to sensitive server",
+          "Automated nightly SQL index rebuild job",
+          "Standard HTTPS client connection to public website",
+          "Normal print job submitted to floor printer"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-ID-005",
+        "expected_response": "Isolate the affected endpoint and revoke compromised sessions",
+        "response_options": [
+          "Isolate the affected endpoint and revoke compromised sessions",
+          "Open RDP port 3389 directly to the public internet",
+          "Ignore lateral movement between finance servers",
+          "Wait for weekly compliance review"
+        ],
+        "explanation": "Workstation-to-server or app-server-to-database RDP sessions (Event ID 4624 Logon Type 10, Sysmon Event ID 3 port 3389) from unexpected accounts strongly indicate lateral movement (T1021.001).",
+        "control_gap_category": "Network telemetry interpretation gap",
+        "recommendation": "Segment administrative RDP traffic behind privileged access workstations (PAWs) and block peer-to-peer RDP.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 4624,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "Critical",
+            "timestamp": "2026-12-21T03:07:15Z",
+            "hostname": "DB-FIN-02.corp.pwndora.local",
+            "username": "CORP\\r.patel",
+            "summary": "RDP lateral logon from APP-PORTAL-01 to sensitive database server",
+            "fields": {
+              "TargetUserName": "r.patel",
+              "LogonType": 10,
+              "IpAddress": "10.20.8.14",
+              "WorkstationName": "APP-PORTAL-01",
+              "DestinationPort": 3389
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PB-03",
+    "name": "Enterprise Data Access and Exfiltration Detection",
+    "category": "Data Security",
+    "description": "A simulated enterprise data-security incident involving unusual file access, archive staging, suspicious outbound data movement, and potential availability impact indicators.",
+    "difficulty": "High",
+    "objectives": [
+      "Identify abnormal file share access and sensitive data discovery patterns",
+      "Recognize archive staging indicators using Sysmon file-creation telemetry",
+      "Interpret outbound network volume anomalies for potential exfiltration",
+      "Select effective containment and data-protection defensive responses"
+    ],
+    "estimated_duration": "25 min",
+    "total_steps": 5,
+    "version": "1.0.0",
+    "techniques": [
+      {
+        "step_number": 1,
+        "technique_id": "T1135",
+        "technique_name": "Network Share Discovery",
+        "tactic": "Discovery",
+        "scenario_description": "File server FS-CORP-03 logged a spike in network share enumeration activity from workstation WKSTN-ENG-019 outside normal project access patterns.",
+        "event_source": "Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Unexpected enumeration of multiple sensitive network shares",
+        "indicator_options": [
+          "Unexpected enumeration of multiple sensitive network shares",
+          "Authorized user opening a single shared template document",
+          "Routine antivirus scan of local C:\\ drive",
+          "Scheduled DHCP lease renewal"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-DS-001",
+        "expected_response": "Review access permissions and monitor subsequent file activity",
+        "response_options": [
+          "Review access permissions and monitor subsequent file activity",
+          "Make all internal file shares readable by Everyone",
+          "Disable file share auditing to improve throughput",
+          "Reboot the file server immediately"
+        ],
+        "explanation": "Rapid enumeration of multiple network shares (Event ID 5140) from an unexpected endpoint often precedes unauthorized collection (T1135). Enforce least-privilege access on sensitive shares.",
+        "control_gap_category": "File-access monitoring recognition gap",
+        "recommendation": "Enable Windows Event ID 5140/5145 object access auditing on high-value file shares.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 5140,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "Medium",
+            "timestamp": "2026-12-22T14:12:04Z",
+            "hostname": "FS-CORP-03.corp.pwndora.local",
+            "username": "CORP\\d.nair",
+            "summary": "Multiple sensitive network share objects accessed sequentially",
+            "fields": {
+              "SubjectUserName": "d.nair",
+              "ShareName": "\\\\FS-CORP-03\\Finance-Restricted-Synthetic",
+              "IpAddress": "10.30.12.77",
+              "AccessMask": "0x1",
+              "DistinctSharesAccessed5m": 11
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 2,
+        "technique_id": "T1005",
+        "technique_name": "Data from Local System",
+        "tactic": "Collection",
+        "scenario_description": "Telemetry shows a large volume of sensitive financial spreadsheets and customer records copied from shared folders into a local temporary folder on WKSTN-ENG-019.",
+        "event_source": "Sysmon & Windows Security Event Log",
+        "difficulty": "High",
+        "detection_indicator": "Unexpected bulk file access to sensitive data repository",
+        "indicator_options": [
+          "Unexpected bulk file access to sensitive data repository",
+          "Standard browser cache update during intranet browsing",
+          "Scheduled Windows font cache rebuild",
+          "Normal OneDrive sync of user's own meeting notes"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-DS-002",
+        "expected_response": "Preserve evidence and investigate the affected account",
+        "response_options": [
+          "Preserve evidence and investigate the affected account",
+          "Delete the user's temporary folder without logging details",
+          "Disable DLP alerts for bulk file reads",
+          "Ignore activity occurring during business hours"
+        ],
+        "explanation": "Bulk collection of sensitive files into a single local workspace is a strong precursor to staging and exfiltration (T1005). Combine file-server access logs with endpoint file creation events.",
+        "control_gap_category": "File-access monitoring recognition gap",
+        "recommendation": "Deploy Data Loss Prevention (DLP) classification policies and alert on anomalous bulk read volumes.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 11,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "High",
+            "timestamp": "2026-12-22T14:19:52Z",
+            "hostname": "WKSTN-ENG-019.corp.pwndora.local",
+            "username": "CORP\\d.nair",
+            "summary": "Sensitive document copied to local staging folder",
+            "fields": {
+              "UtcTime": "2026-12-22 14:19:52.401",
+              "Image": "C:\\Windows\\System32\\robocopy.exe",
+              "TargetFilename": "C:\\ProgramData\\stage_synthetic\\Q4_Customer_Exports.csv",
+              "User": "CORP\\d.nair",
+              "FilesCopiedInBatch": 184
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 3,
+        "technique_id": "T1074.001",
+        "technique_name": "Data Staged: Local Data Staging",
+        "tactic": "Collection",
+        "scenario_description": "Minutes after the bulk copy, WKSTN-ENG-019 created a large compressed archive inside C:\\ProgramData\\stage_synthetic\\ using a command-line archiving utility.",
+        "event_source": "Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Suspicious creation of large compressed archive in non-standard folder",
+        "indicator_options": [
+          "Suspicious creation of large compressed archive in non-standard folder",
+          "Routine OS log compression inside C:\\Windows\\Logs",
+          "Authorized software installer unpacking graphics assets",
+          "Normal email signature image attachment"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-DS-003",
+        "expected_response": "Escalate to security operations and isolate the affected endpoint",
+        "response_options": [
+          "Escalate to security operations and isolate the affected endpoint",
+          "Upload the archive to a public file-sharing site for review",
+          "Ignore archives smaller than 100 GB",
+          "Disable Sysmon Event ID 11 logging"
+        ],
+        "explanation": "Creating password-protected or large archives inside ProgramData or Temp directories immediately after bulk file access is a textbook local data staging indicator (T1074.001).",
+        "control_gap_category": "File-access monitoring recognition gap",
+        "recommendation": "Monitor archive creation in hidden or system-adjacent paths (ProgramData, PerfLogs, Temp) following bulk file reads.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 1,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "High",
+            "timestamp": "2026-12-22T14:24:11Z",
+            "hostname": "WKSTN-ENG-019.corp.pwndora.local",
+            "username": "CORP\\d.nair",
+            "summary": "Archiving utility invoked to bundle staged files",
+            "fields": {
+              "UtcTime": "2026-12-22 14:24:11.908",
+              "Image": "C:\\Program Files\\7-Zip\\7z.exe",
+              "CommandLine": "7z.exe [SYNTHETIC_ARCHIVE_STAGING_PLACEHOLDER]",
+              "TargetArchive": "C:\\ProgramData\\stage_synthetic\\bundle_20261222.7z",
+              "ArchiveSizeMB": 482
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 4,
+        "technique_id": "T1041",
+        "technique_name": "Exfiltration Over C2 Channel",
+        "tactic": "Exfiltration",
+        "scenario_description": "Network telemetry from WKSTN-ENG-019 shows an outbound HTTPS upload of approximately 480 MB to an external uncategorized IP address over 11 minutes.",
+        "event_source": "Sysmon & Network Telemetry",
+        "difficulty": "High",
+        "detection_indicator": "Abnormal outbound data transfer volume to uncategorized destination",
+        "indicator_options": [
+          "Abnormal outbound data transfer volume to uncategorized destination",
+          "Small outbound DNS lookup to corporate resolver",
+          "Approved software update download from vendor",
+          "Normal Slack text message payload"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-DS-004",
+        "expected_response": "Block confirmed malicious indicator and preserve forensic evidence",
+        "response_options": [
+          "Block confirmed malicious indicator and preserve forensic evidence",
+          "Increase outbound bandwidth quota for WKSTN-ENG-019",
+          "Wait until the end of the quarter to review egress logs",
+          "Mark the transfer as normal developer traffic"
+        ],
+        "explanation": "A sudden outbound transfer matching the size of a newly staged local archive to an uncategorized external IP is a high-confidence exfiltration indicator (T1041). Prompt egress blocking and forensic preservation are critical.",
+        "control_gap_category": "Network telemetry interpretation gap",
+        "recommendation": "Implement egress byte-volume anomaly alerts and inspect outbound traffic to newly observed domains.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 3,
+            "source": "Sysmon",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "severity": "Critical",
+            "timestamp": "2026-12-22T14:29:37Z",
+            "hostname": "WKSTN-ENG-019.corp.pwndora.local",
+            "username": "CORP\\d.nair",
+            "summary": "Large outbound HTTPS upload to uncategorized external destination",
+            "fields": {
+              "UtcTime": "2026-12-22 14:29:37.612",
+              "Image": "C:\\Windows\\System32\\curl.exe",
+              "Protocol": "tcp",
+              "DestinationIp": "192.0.2.155",
+              "DestinationPort": 443,
+              "BytesSent": 503316480,
+              "DurationSeconds": 660
+            }
+          }
+        ]
+      },
+      {
+        "step_number": 5,
+        "technique_id": "T1490",
+        "technique_name": "Inhibit System Recovery",
+        "tactic": "Impact",
+        "scenario_description": "As the final stage in the scenario, an alert triggered on WKSTN-ENG-019 for a command execution attempting to modify local Volume Shadow Copy settings.",
+        "event_source": "Windows Security Event Log & Sysmon",
+        "difficulty": "High",
+        "detection_indicator": "Unexpected system recovery modification activity",
+        "indicator_options": [
+          "Unexpected system recovery modification activity",
+          "Scheduled system restore point creation before patching",
+          "Normal disk defragmentation notification",
+          "Authorized backup verification heartbeat"
+        ],
+        "sigma_rule_reference": "SIGMA-ILLUST-DS-005",
+        "expected_response": "Isolate the affected endpoint and verify immutable backups",
+        "response_options": [
+          "Isolate the affected endpoint and verify immutable backups",
+          "Disable backup schedules to prevent further alerts",
+          "Delete remaining recovery snapshots to free space",
+          "Ignore recovery-related warnings on workstations"
+        ],
+        "explanation": "Attempts to delete or inhibit Volume Shadow Copies (T1490) signal potential destructive or ransomware-adjacent impact activity. Immediate endpoint isolation and verification of offline/immutable backups are essential.",
+        "control_gap_category": "Incident-response decision gap",
+        "recommendation": "Maintain immutable offline backups and alert immediately on vssadmin/wbadmin recovery-inhibiting activity.",
+        "synthetic_log_evidence": [
+          {
+            "event_id": 4688,
+            "source": "Windows Security",
+            "channel": "Security",
+            "severity": "Critical",
+            "timestamp": "2026-12-22T14:41:02Z",
+            "hostname": "WKSTN-ENG-019.corp.pwndora.local",
+            "username": "CORP\\d.nair",
+            "summary": "Recovery utility execution flagged by endpoint policy",
+            "fields": {
+              "SubjectUserName": "d.nair",
+              "NewProcessName": "C:\\Windows\\System32\\vssadmin.exe",
+              "ParentProcessName": "C:\\Windows\\System32\\cmd.exe",
+              "CommandLine": "vssadmin.exe [SYNTHETIC_INERT_RECOVERY_CHECK_PLACEHOLDER]",
+              "Status": "AlertTriggered"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]
